@@ -173,7 +173,7 @@ describe('lookups', () => {
 
 	test('a failed request is forgotten, so the next look tries again', async () => {
 		const failing = answering(500, {});
-		expect(lookupAircraft('3C6586', failing.get)).rejects.toThrow('HTTP 500');
+		await expect(lookupAircraft('3C6586', failing.get)).rejects.toThrow('HTTP 500');
 		await Bun.sleep(0);
 		const { get, asked } = answering(200, D_AIEG);
 		expect((await lookupAircraft('3C6586', get))?.owner).toBe('Lufthansa');
