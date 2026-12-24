@@ -11,9 +11,10 @@
  *   { "gain": 40, "position": { "lat": 52.52, "lon": 13.4 } }
  *
  * Where the messages come from (Source): the RTL-SDR on this machine by default, one on
- * another machine through rtl_tcp, a Beast feed from readsb or dump1090, or a recording of
- * samples or Beast messages (--replay). One of them: a flag for one wins over the file's, and two flags for different
- * ones are a mistake.
+ * another machine through rtl_tcp, a Beast feed from readsb or dump1090, or a recording
+ * (--replay): samples from --record or `rtl_sdr -f 1090M -s 2.4M`, or Beast messages saved
+ * from port 30005. One of them: a flag for one wins over the file's, and two flags for
+ * different ones are a mistake.
  *
  * The position has no default: without one, every page sends you to /setup.
  *
@@ -93,50 +94,33 @@ export const USAGE = `lab1090 ${VERSION}: live Mode S and ADS-B from your own re
 
 Usage: lab1090 [options]
 
-Where the messages come from (default: the first RTL-SDR on this machine):
-  --device <index|serial>   which RTL-SDR, if there are several (default: ${DEFAULT_DEVICE}). lab1090
-                            runs rtl_sdr to read it, Linux only: apt install rtl-sdr
-  --gain <dB>               the RTL-SDR's gain (default: ${DEFAULT_GAIN}, the most); less if strong
-                            signals near an airport overload it
-  --rtl-tcp <host[:port]>   an RTL-SDR on another machine, through rtl_tcp there
-                            (port ${RTL_TCP_PORT} by default)
-  --connect <host[:port]>   messages demodulated by another lab1090 (its --beast-out),
-                            readsb or dump1090: their Beast output (port ${BEAST_PORT} by default)
-  --replay <file>           a recording, played at its own pace as if it were live: samples
-                            from --record or rtl_sdr -f 1090M -s 2.4M (demodulated as they
-                            play), or Beast messages saved from port ${BEAST_PORT}
-  --loop                    with --replay: start over at the end
+Source (default: the first RTL-SDR on this machine):
+  --device <index|serial>  RTL-SDR to use (default: ${DEFAULT_DEVICE})
+  --gain <dB>              RTL-SDR gain (default: ${DEFAULT_GAIN}, the maximum)
+  --rtl-tcp <host[:port]>  RTL-SDR on another machine, via rtl_tcp (default port: ${RTL_TCP_PORT})
+  --connect <host[:port]>  Beast feed from lab1090, readsb or dump1090 (default port: ${BEAST_PORT})
+  --replay <file>          play a recording: raw samples or Beast messages
+  --loop                   repeat the --replay recording
 
-Recording the samples, to tune lab1090's demodulator to other dongles and skies:
-  --record                  save the RTL-SDR's raw samples to a file in the current
-                            directory, lab1090-<date>T<time>[-<label>].sigmf.zst, while
-                            the page goes on as usual: 5 minutes are about 470 MB. A SigMF
-                            archive, compressed (zstd -d, then tar x, gives the samples as
-                            rtl_sdr writes them). It doesn't say where it was made, but the
-                            aircraft in it show roughly where, and when
-  --record-for <time>       how long, e.g. 90s, 10m (default: 5m)
-  --label <name>            a word for the file name, e.g. --label balcony
+Output:
+  --beast-out [port]       serve the messages as Beast (default port: ${BEAST_PORT})
+  --record                 save raw samples to the current directory (about 95 MB a minute);
+                           the aircraft in them reveal roughly where you are
+  --record-for <time>      recording length, e.g. 90s, 10m (default: 5m)
+  --label <name>           added to the recording's file name
 
-Passing them on:
-  --beast-out [port]        serve every message as Beast on this port (${BEAST_PORT} if you name
-                            none), on every address of this machine, like readsb's
-                            --net-bo-port: for another lab1090's --connect, tar1090 or a
-                            feeder (default: off)
+Web page:
+  --position <lat,lon>     antenna position, e.g. 52.5163,13.3777 (default: set in the browser)
+  --port <port>            port (default: ${DEFAULT_PORT})
+  --bind <address>         web page listens on this address only (default: all)
 
-The web page:
-  --position <lat,lon>      the antenna, in decimal degrees, e.g. 52.5163,13.3777
-                            (default: from the config file; without one, the web page asks)
-  --port <port>             the web page's port (default: ${DEFAULT_PORT})
-  --bind <address>          listen on this address only, e.g. 127.0.0.1 behind a reverse
-                            proxy (default: every address of this machine)
-  --config <file>           the config file (default: ~/.config/lab1090/config.json,
-                            or $XDG_CONFIG_HOME/lab1090/config.json if that is set)
-  -h, --help                show this text
-  --version                 show lab1090's version
+Other:
+  --config <file>          config file (default: ~/.config/lab1090/config.json)
+  -h, --help               show this help
+  --version                show the version
 
-The config file takes the same settings as JSON (not --replay or --record), e.g.
-  { "gain": 40, "position": { "lat": 52.5163, "lon": 13.3777 } }
-Options on the command line win over the file.`;
+Options override the config file, which takes most of them as JSON:
+  { "gain": 40, "position": { "lat": 52.5163, "lon": 13.3777 } }`;
 
 /** A mistake in the flags or the config file: the message is for the user, no stack trace. */
 export class SettingsError extends Error {}
