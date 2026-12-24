@@ -34,7 +34,7 @@
  * Kept per tab, like everything else: bursts for the last WINDOW_MS.
  *
  * Checked on the capture against the sites on OpenStreetMap and the ANSPs' pages
- * (finder.test.ts): within 1–11 km for radars 200–470 km away.
+ * (finder-capture.test.ts): within 1–11 km for radars 200–470 km away.
  */
 import { bearing, distanceKm } from '#lib/geo.ts';
 import type { LatLon } from '#lib/modes/cpr.ts';
