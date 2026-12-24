@@ -4,7 +4,7 @@
  * GNSS changes and the receiver takes the one whose symbol is nearest: an aircraft passing
  * over the receiver mustn't make the dot impossible to hit, nor the other way round. Only
  * then a wind barb (they sit under the aircraft's trails), then an airport's label (the base
- * map's), then the GNSS cell under the point. With that layer on, the cells cover much of
+ * map's), then a stretch flown without good GNSS, then the GNSS cell under the point. With that layer on, the cells cover much of
  * the map, so a tap there opens the cell's panel rather than closing one.
  */
 import type { Map as MapLibreMap, MapGeoJSONFeature, PointLike } from 'maplibre-gl';
@@ -22,6 +22,8 @@ export const PICKABLE = [
 	'receiver',
 	'winds',
 	'airports',
+	'gnss-stretches',
+	'gnss-stretches-arrived',
 	'gnss-cell-fill'
 ] as const;
 
@@ -36,6 +38,7 @@ export type Picked =
 	| { kind: 'aircraft'; icao: string }
 	| { kind: 'radar'; id: string }
 	| { kind: 'gnss-change'; id: number }
+	| { kind: 'gnss-stretch'; id: number }
 	| { kind: 'gnss-cell'; key: string }
 	| { kind: 'receiver' }
 	| ({ kind: 'barb' } & PickedBarb)
@@ -88,6 +91,8 @@ export function pick(
 	if (airport) return { kind: 'airport', airport };
 
 	if (!shown.gnss) return null;
+	const stretch = [...query('gnss-stretches'), ...query('gnss-stretches-arrived')][0];
+	if (stretch) return { kind: 'gnss-stretch', id: stretch.properties.id as number };
 	const at: PointLike = [point.x, point.y];
 	const cell = map.queryRenderedFeatures(at, { layers: ['gnss-cell-fill'] })[0];
 	return cell ? { kind: 'gnss-cell', key: cell.properties.key as string } : null;

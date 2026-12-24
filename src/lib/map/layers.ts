@@ -342,7 +342,7 @@ export function mapLayers(
 			paint: {
 				'line-color': colour('warn-400'),
 				'line-width': 7,
-				'line-opacity': arrived ? 0.25 : 0.4,
+				'line-opacity': ['case', ['get', 'selected'], 0.75, arrived ? 0.25 : 0.4],
 				...(arrived && { 'line-dasharray': [1, 1] })
 			}
 		})),

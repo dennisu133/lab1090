@@ -289,13 +289,14 @@
 			<p>
 				<strong class="text-error-400">Red dots</strong>: where aircraft lost it.
 				<strong class="text-ok-400">Green rings</strong>: where they got it back.
-				<strong class="text-warn-400">Amber bands</strong>: flown without it. The hexagons: green if
-				all aircraft there were fine, amber if some weren't, red if many weren't.
+				<strong class="text-warn-400">Amber bands</strong>: flown without it, dashed if the aircraft
+				came into range like that. The hexagons: green if all aircraft there were fine, amber if
+				some weren't, red if many weren't.
 			</p>
 			<p>
-				Experimental. Collected from the moment the page opens, for {GNSS_WINDOW_MS / 3_600_000} hours.
-				A hexagon is drawn once {MIN_AIRCRAFT} aircraft have flown through it, so the first take 10 to
-				20 minutes.
+				Experimental. Collected from the moment the page opens, and everything stays on the map for {GNSS_WINDOW_MS /
+					3_600_000} hours, long after the aircraft are gone. A hexagon is drawn once {MIN_AIRCRAFT} aircraft
+				have flown through it, so the first take 10 to 20 minutes.
 			</p>
 		</LayerSwitch>
 	</div>

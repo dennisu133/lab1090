@@ -108,9 +108,23 @@ describe('changes', () => {
 		expect(watch.changes()).toEqual([]);
 		expect(watch.aircraft()[0]).toMatchObject({ arrived: 'degraded', wasGood: false });
 		const [stretch] = watch.stretches();
-		expect(stretch.arrived).toBe(true);
+		expect(stretch).toMatchObject({ arrived: true, callsign: 'TST05', judgement: { nic: 0 } });
 		// About every 10 s, and the last one at the latest position: 30 s of flight.
 		expect(stretch.points.map((p) => p.t)).toEqual([0, 9500, 19_000, 28_500, 29_500]);
+	});
+
+	test('a degraded stretch after a loss: not arrived, says what it sent, outlives its aircraft', () => {
+		const o = flight('AAAA07', [...times('good', 10), ...times('degraded', HOLD)]);
+		// The callsign only comes with the last message.
+		for (const m of o.slice(0, -1)) m.callsign = null;
+		const watch = watched(o);
+		const flown = { icao: 'AAAA07', callsign: 'TST07', arrived: false, judgement: { nic: 0 } };
+		expect(watch.stretches()).toMatchObject([flown]);
+		watch.prune(o.at(-1)!.t + FORGET_MS + 1000);
+		expect(watch.aircraft()).toEqual([]);
+		expect(watch.stretches()).toMatchObject([flown]);
+		watch.prune(o.at(-1)!.t + WINDOW_MS + 1000);
+		expect(watch.stretches()).toEqual([]);
 	});
 
 	test(`an aircraft back after ${FORGET_MS / 60_000} min arrives anew`, () => {

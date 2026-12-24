@@ -41,6 +41,13 @@
 <script lang="ts" module>
 	import type { Airport } from '#lib/map/airports.ts';
 
+	/** What of the GNSS layer the panel is about: one of them. */
+	export interface GnssFocus {
+		cell?: string;
+		change?: number;
+		stretch?: number;
+	}
+
 	/**
 	 * What the side panel shows besides an aircraft (whose selection is the tracker's). An
 	 * airport comes whole: it's the tile's data, with no id to look it up by again.
@@ -49,8 +56,8 @@
 		| { kind: 'receiver' }
 		| { kind: 'radar'; id: string }
 		| { kind: 'airport'; airport: Airport }
-		/** A GNSS cell or change tapped (or picked from the panel's lists). */
-		| { kind: 'gnss'; cell: string | null; change: number | null }
+		/** A GNSS cell, change or degraded stretch tapped (or a change picked from the panel's list). */
+		| ({ kind: 'gnss' } & GnssFocus)
 		| null;
 </script>
 
@@ -244,9 +251,11 @@
 					case 'radar':
 						return onfocus({ kind: 'radar', id: hit.id });
 					case 'gnss-change':
-						return onfocus({ kind: 'gnss', cell: null, change: hit.id });
+						return onfocus({ kind: 'gnss', change: hit.id });
+					case 'gnss-stretch':
+						return onfocus({ kind: 'gnss', stretch: hit.id });
 					case 'gnss-cell':
-						return onfocus({ kind: 'gnss', cell: hit.key, change: null });
+						return onfocus({ kind: 'gnss', cell: hit.key });
 					case 'receiver':
 						return onfocus({ kind: 'receiver' });
 					case 'airport':
@@ -398,6 +407,7 @@
 	let gnssFocus = $derived(focus?.kind === 'gnss' ? focus : null);
 	let gnssCell = $derived(gnssFocus?.cell ?? null);
 	let gnssChange = $derived(gnssFocus?.change ?? null);
+	let gnssStretch = $derived(gnssFocus?.stretch ?? null);
 	$effect(() => {
 		const { cells } = gnss;
 		const cell = gnssCell;
@@ -406,8 +416,9 @@
 	});
 	$effect(() => {
 		const { stretches } = gnss;
+		const stretch = gnssStretch;
 		if (!map || !layers.gnss) return;
-		source(map, 'gnss-stretches').setData(stretchFeatures(stretches));
+		source(map, 'gnss-stretches').setData(stretchFeatures(stretches, stretch));
 	});
 	$effect(() => {
 		const { changes } = gnss;

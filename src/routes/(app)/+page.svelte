@@ -253,14 +253,15 @@
 		{:else if focus?.kind === 'gnss'}
 			<GnssPanel
 				{gnss}
-				cell={focus.cell}
-				change={focus.change}
+				cell={focus.cell ?? null}
+				change={focus.change ?? null}
+				stretch={focus.stretch ?? null}
 				aircraft={stream.aircraft}
 				{now}
 				receiver={data.reference}
 				{unit}
 				onselect={(icao) => stream.select(icao)}
-				onfocus={(cell, change) => openFocus({ kind: 'gnss', cell, change })}
+				onchange={(change) => openFocus({ kind: 'gnss', change })}
 				onclose={() => openFocus(null)}
 			/>
 		{:else if radar}

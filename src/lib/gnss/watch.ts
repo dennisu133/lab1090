@@ -95,12 +95,15 @@ export interface Change {
 	gap: number;
 }
 
-/** A stretch flown with degraded positions. */
+/** A stretch flown with degraded positions. Outlives its aircraft, so it says whose it was. */
 export interface Stretch {
 	id: number;
 	icao: string;
+	callsign: string | null;
 	/** The aircraft arrived degraded: it lost GNSS before we heard it. */
 	arrived: boolean;
+	/** What its latest position said. */
+	judgement: Judgement;
 	points: { t: number; lat: number; lon: number }[];
 }
 
@@ -214,8 +217,9 @@ export class GnssWatch {
 		a.run.count++;
 		if (o.position && !a.run.first) a.run.first = { t: o.t, at: o.position };
 
-		if (a.run.count >= HOLD && a.state !== state) this.#switch(a, state);
-		if (a.state === state || a.state === null) a.judgement = o.judgement;
+		const switches = a.run.count >= HOLD && a.state !== state;
+		if (switches || a.state === state || a.state === null) a.judgement = o.judgement;
+		if (switches) this.#switch(a, state);
 
 		if (state === 'good' && a.state === 'good') {
 			if (o.position) a.lastGood = { t: o.t, at: o.position, altitude: o.altitude };
@@ -293,10 +297,19 @@ export class GnssWatch {
 		const last = s?.points.at(-1);
 		if (s && last && t - last.t > STRETCH_GAP_MS) s = null;
 		if (!s) {
-			s = { id: ++this.#ids, icao: a.icao, arrived: !a.wasGood, points: [] };
+			s = {
+				id: ++this.#ids,
+				icao: a.icao,
+				callsign: a.callsign,
+				arrived: !a.wasGood,
+				judgement: a.judgement,
+				points: []
+			};
 			a.stretch = s;
 			this.#stretches.push(s);
 		}
+		s.callsign = a.callsign;
+		s.judgement = a.judgement;
 		const tail = s.points.at(-1);
 		const point = { t, lat: at.lat, lon: at.lon };
 		// A point every STEP_MS; the last one follows the aircraft, so the line reaches it.

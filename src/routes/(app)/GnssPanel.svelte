@@ -1,6 +1,7 @@
 <!--
-	Satellite navigation (lib/gnss/watch.ts, the experimental GNSS layer): opens when a cell
-	or a change is tapped on the tracker's map. That cell's aircraft or that change first,
+	Satellite navigation (lib/gnss/watch.ts, the experimental GNSS layer): opens when a cell,
+	a change or an amber band (a stretch flown with degraded positions) is tapped on the
+	tracker's map. That cell's aircraft, that change or whose band it is first,
 	then the aircraft without good navigation now, and every change in the window.
 -->
 <script lang="ts">
@@ -36,21 +37,34 @@
 
 	interface Props {
 		gnss: GnssStream;
-		/** The cell or change tapped; null: none. */
+		/** The cell, change or stretch tapped; null: none. */
 		cell: string | null;
 		change: number | null;
+		stretch: number | null;
 		/** The aircraft on the map: which can be opened on the tracker. */
 		aircraft: TrackedAircraft[];
 		now: number;
 		receiver: LatLon;
 		unit: Unit;
 		onselect: (icao: string) => void;
-		onfocus: (cell: string | null, change: number | null) => void;
+		/** A change picked from the list. */
+		onchange: (change: number) => void;
 		onclose: () => void;
 	}
 
-	let { gnss, cell, change, aircraft, now, receiver, unit, onselect, onfocus, onclose }: Props =
-		$props();
+	let {
+		gnss,
+		cell,
+		change,
+		stretch,
+		aircraft,
+		now,
+		receiver,
+		unit,
+		onselect,
+		onchange,
+		onclose
+	}: Props = $props();
 
 	/** Changes listed, newest first. */
 	const LISTED = 50;
@@ -59,6 +73,9 @@
 	let names = $derived(new Map(gnss.aircraft.map((a) => [a.icao, a.callsign])));
 	let focused = $derived(
 		change === null ? null : (gnss.changes.find((c) => c.id === change) ?? null)
+	);
+	let band = $derived(
+		stretch === null ? null : (gnss.stretches.find((s) => s.id === stretch) ?? null)
 	);
 	let cellInfo = $derived(cell === null ? null : (gnss.cells.find((c) => c.key === cell) ?? null));
 	// Re-read with every publish of the cells (the list isn't reactive by itself).
@@ -113,6 +130,12 @@
 	{:else}
 		<span class="font-mono text-zinc-400">{name(icao, callsign ?? names.get(icao) ?? null)}</span>
 	{/if}
+{/snippet}
+
+{#snippet elsewhere()}
+	it came into range like that. It lost GNSS elsewhere, or doesn't use it (older and military
+	aircraft), or a receiver confused by false signals (spoofing) earlier in the flight stays so until
+	it lands.
 {/snippet}
 
 {#snippet mark(kind: Change['kind'])}
@@ -174,6 +197,41 @@
 		{#if c.gap > 2000}
 			<p class="mt-2 text-zinc-400">
 				It wasn't heard for {interval(c.gap)} before: it happened somewhere on that stretch.
+			</p>
+		{/if}
+	</section>
+{/if}
+
+{#if stretch !== null}
+	<section class="border-t border-zinc-800 px-4 py-3 text-sm text-zinc-300">
+		<h3 class="mb-2 flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+			<!-- As on the map: dashed if it arrived like that. -->
+			<svg viewBox="0 0 20 6" class="h-1.5 w-5 shrink-0" aria-hidden="true">
+				<path
+					d="M0 3H20"
+					class="stroke-warn-400"
+					stroke-width="6"
+					stroke-dasharray={band?.arrived ? '4 4' : undefined}
+				/>
+			</svg>
+			Flown without good navigation
+		</h3>
+		{#if band}
+			<p>
+				{@render who(band.icao, band.callsign)} flew here from {clockTime(band.points[0].t)} to
+				{clockTime(band.points.at(-1)!.t)}, sending positions it didn't vouch for:
+				{said(band.judgement)}.
+			</p>
+			<p class="mt-2 text-zinc-400">
+				{#if band.arrived}
+					Dashed: {@render elsewhere()}
+				{:else}
+					Solid: its navigation was good before, within range.
+				{/if}
+			</p>
+		{:else}
+			<p class="text-zinc-400">
+				No longer kept: it was flown more than {WINDOW_MS / 3_600_000} h ago.
 			</p>
 		{/if}
 	</section>
@@ -246,12 +304,8 @@
 				</li>
 			{/each}
 		</ul>
-		{#if current.some((a) => !a.wasGood)}
-			<p class="mt-2 text-zinc-400">
-				"Since first heard": it came into range like that. It lost GNSS elsewhere, or doesn't use it
-				(older and military aircraft), or a receiver confused by false signals (spoofing) earlier in
-				the flight stays so until it lands.
-			</p>
+		{#if current.some((a) => !a.wasGood) && !band?.arrived}
+			<p class="mt-2 text-zinc-400">"Since first heard": {@render elsewhere()}</p>
 		{/if}
 	{:else}
 		<p class="text-zinc-400">Every aircraft heard has good satellite navigation.</p>
@@ -284,7 +338,7 @@
 								'underline decoration-zinc-600 underline-offset-2 hover:decoration-zinc-300',
 								c.id === change ? 'text-accent-300' : 'text-zinc-100'
 							]}
-							onclick={() => onfocus(null, c.id)}
+							onclick={() => onchange(c.id)}
 						>
 							{clockTime(c.t)}
 						</button>

@@ -6,7 +6,8 @@
  * - Cells: faint green where every aircraft was fine, amber where some weren't, red where
  *   many were (watch.ts MANY_SHARE). Only cells with enough aircraft to say (MIN_AIRCRAFT).
  * - Stretches: a wide amber band under the trails, like a highlighter. Dashed for aircraft
- *   that arrived degraded: they lost GNSS somewhere else.
+ *   that arrived degraded: they lost GNSS somewhere else. They stay when the aircraft is
+ *   gone (watch.ts WINDOW_MS); a tap says whose it was.
  * - Changes: a red dot where an aircraft lost it, a green ring where it got it back. An
  *   aircraft that sent no positions in between (TC 0) gets a thin red dashed line from one
  *   to the other: it flew there blind, by its own reckoning, probably about straight. Only
@@ -43,18 +44,20 @@ export function cellFeatures(
 }
 
 export interface StretchProperties {
-	icao: string;
+	id: number;
 	arrived: boolean;
+	selected: boolean;
 }
 
 export function stretchFeatures(
-	stretches: Stretch[]
+	stretches: Stretch[],
+	selected: number | null
 ): FeatureCollection<LineString, StretchProperties> {
 	return {
 		type: 'FeatureCollection',
 		features: stretches.map((s) => ({
 			type: 'Feature',
-			properties: { icao: s.icao, arrived: s.arrived },
+			properties: { id: s.id, arrived: s.arrived, selected: s.id === selected },
 			geometry: { type: 'LineString', coordinates: s.points.map(lngLat) }
 		}))
 	};
