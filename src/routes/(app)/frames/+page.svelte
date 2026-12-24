@@ -320,7 +320,7 @@
 								{f.tc ?? ''}
 							</td>
 							{#if f.addr}
-								{@const v = VERDICTS[f.addr.verdict]}
+								{const v = $derived(VERDICTS[f.addr.verdict])}
 								<td
 									class={[
 										'py-0.5 font-mono',

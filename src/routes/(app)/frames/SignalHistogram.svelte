@@ -91,7 +91,7 @@
 					</thead>
 					<tbody>
 						{#each reference as r (r.db)}
-							{@const s = share(r.db)}
+							{const s = $derived(share(r.db))}
 							<tr class="border-t border-zinc-800">
 								<td class="py-0.5 font-mono">{r.db}</td>
 								<td class="py-0.5 text-right">{s.amplitude} %</td>
@@ -116,7 +116,7 @@
 
 		<div class="relative flex h-32 items-end gap-1 border-b border-zinc-700 pt-4">
 			{#if median !== null}
-				{@const value = bins[0].key + median * SIGNAL_BUCKET_DB}
+				{const value = $derived(bins[0].key + median * SIGNAL_BUCKET_DB)}
 				<div
 					class="pointer-events-none absolute inset-y-0 z-10 border-l border-dashed border-zinc-300"
 					style:left={at(median)}

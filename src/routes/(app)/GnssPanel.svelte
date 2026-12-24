@@ -145,8 +145,8 @@
 </div>
 
 {#if focused}
-	{@const c = focused}
-	{@const loss = c.kind === 'regained' ? lossBefore(c) : null}
+	{const c = $derived(focused)}
+	{const loss = $derived(c.kind === 'regained' ? lossBefore(c) : null)}
 	<section class="border-t border-zinc-800 px-4 py-3 text-sm text-zinc-300">
 		<h3 class="mb-2 flex items-center gap-1.5 text-xs font-medium text-zinc-400">
 			{@render mark(c.kind)}

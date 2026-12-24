@@ -264,7 +264,7 @@
 				</thead>
 				<tbody>
 					{#each feed as r (r.id)}
-						{@const range = patternRange(r)}
+						{const range = $derived(patternRange(r))}
 						<tr class="border-t border-zinc-900">
 							<td class="py-0.5 text-zinc-400">{arrivalTime(r.rx)}</td>
 							<td class="py-0.5 whitespace-nowrap">

@@ -118,8 +118,8 @@
 			</thead>
 			<tbody>
 				{#each aircraft as a (a.icao)}
-					{@const avg = a.average}
-					{@const problem = a.latest.windProblem ?? a.latest.temperatureProblem}
+					{const avg = $derived(a.average)}
+					{const problem = $derived(a.latest.windProblem ?? a.latest.temperatureProblem)}
 					<tr
 						class={[
 							'h-8 cursor-pointer border-t border-zinc-900 hover:bg-zinc-900',

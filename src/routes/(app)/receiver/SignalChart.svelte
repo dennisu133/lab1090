@@ -161,7 +161,7 @@
 		{/if}
 
 		{#each bins as b (b.key)}
-			{@const top = y(b.key + SIGNAL_BUCKET_DB)}
+			{const top = $derived(y(b.key + SIGNAL_BUCKET_DB))}
 			<rect
 				x={BARS_LEFT}
 				y={top + 1}

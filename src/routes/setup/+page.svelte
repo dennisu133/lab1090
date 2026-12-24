@@ -320,7 +320,7 @@
 			{/if}
 
 			{#if candidate}
-				{@const tooCoarse = candidate.uncertaintyM > MAX_M}
+				{const tooCoarse = $derived(candidate.uncertaintyM > MAX_M)}
 				<section class="space-y-3">
 					<PositionMap position={candidate.position} bounds={candidate.bounds} />
 					<p class="text-sm text-zinc-300">

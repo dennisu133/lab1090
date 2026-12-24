@@ -76,12 +76,12 @@
 </script>
 
 {#snippet flag(icao: string)}
-	{@const block = allocation(icao)}
+	{const block = $derived(allocation(icao))}
 	<Flag country={block?.country ?? null} name={block?.state ?? ''} />
 {/snippet}
 
 {#snippet row(a: TrackedAircraft, km: number | null)}
-	{@const alerts = alertsOf(a, now)}
+	{const alerts = $derived(alertsOf(a, now))}
 	<li>
 		<button
 			type="button"

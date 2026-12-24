@@ -117,9 +117,9 @@
 		</thead>
 		<tbody>
 			{#each rows as r (r.layer.level)}
-				{@const level = r.layer.level}
-				{@const isTropopause = tropopause.found && tropopause.level === level}
-				{@const isStrongest = strongest?.level === level}
+				{const level = $derived(r.layer.level)}
+				{const isTropopause = $derived(tropopause.found && tropopause.level === level)}
+				{const isStrongest = $derived(strongest?.level === level)}
 				<tr class={['h-9 border-t border-zinc-900', selected === level && 'bg-zinc-900']}>
 					<td class="py-0.5 whitespace-nowrap">
 						<div class="flex items-center gap-1.5">

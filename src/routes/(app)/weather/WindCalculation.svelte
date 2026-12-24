@@ -124,7 +124,7 @@
 	{/snippet}
 
 	{#if o.wind}
-		{@const w = o.wind}
+		{const w = $derived(o.wind)}
 		<div class="flex flex-col gap-4 sm:flex-row">
 			<WindTriangle result={w} />
 			<div class="flex min-w-0 flex-col">

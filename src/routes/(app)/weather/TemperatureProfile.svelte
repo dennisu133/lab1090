@@ -123,8 +123,8 @@
 		{/if}
 
 		{#each measured as l (l.level)}
-			{@const t = l.temperature!}
-			{@const yy = y(l.level)}
+			{const t = $derived(l.temperature!)}
+			{const yy = $derived(y(l.level))}
 			<line
 				x1={x(t.kelvin - t.spread)}
 				y1={yy}

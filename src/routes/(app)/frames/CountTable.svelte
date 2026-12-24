@@ -58,7 +58,7 @@
 </script>
 
 {#snippet line(row: Row, child: boolean)}
-	{@const key = row.keyText ?? row.key}
+	{const key = $derived(row.keyText ?? row.key)}
 	<tr
 		class={[
 			'border-t',

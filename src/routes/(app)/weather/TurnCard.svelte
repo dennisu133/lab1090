@@ -64,7 +64,7 @@
 	{/snippet}
 
 	{#if latest}
-		{@const w = latest.wind.vector}
+		{const w = $derived(latest.wind.vector)}
 		<div class="grid gap-4 sm:grid-cols-[minmax(0,240px)_1fr]">
 			<svg
 				viewBox="0 0 {SIZE} {SIZE}"

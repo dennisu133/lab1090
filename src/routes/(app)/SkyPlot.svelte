@@ -134,12 +134,12 @@
 		{/each}
 		<text x={C + 3} y={C - R + 10} class="fill-zinc-500 text-[9px]">0°</text>
 		{#each [0, 90, 180, 270] as b (b)}
-			{@const [x1, y1] = xy(b, 0)}
-			{@const [x2, y2] = xy(b, R)}
+			{const [x1, y1] = $derived(xy(b, 0))}
+			{const [x2, y2] = $derived(xy(b, R))}
 			<line {x1} {y1} {x2} {y2} class="stroke-zinc-800" />
 		{/each}
 		{#each [['N', 0], ['E', 90], ['S', 180], ['W', 270]] as const as [label, b] (label)}
-			{@const [x, y] = xy(b, R + 11)}
+			{const [x, y] = $derived(xy(b, R + 11))}
 			<text
 				{x}
 				{y}

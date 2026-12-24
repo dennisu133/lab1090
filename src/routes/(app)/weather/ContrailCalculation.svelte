@@ -77,9 +77,9 @@
 	{/snippet}
 
 	{#if r && kelvin !== null && pressure !== null && feet !== null}
-		{@const t = r.at.thresholds}
-		{@const eLM = saturationOverWater(t.saturated)}
-		{@const eT = saturationOverWater(kelvin)}
+		{const t = $derived(r.at.thresholds)}
+		{const eLM = $derived(saturationOverWater(t.saturated))}
+		{const eT = $derived(saturationOverWater(kelvin))}
 		<div class="flex flex-col gap-4 sm:flex-row">
 			<ContrailChart {kelvin} result={r.at} />
 			<div class="flex min-w-0 flex-col">

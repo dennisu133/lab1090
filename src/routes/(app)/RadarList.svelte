@@ -39,7 +39,7 @@
 	</InfoTip>
 	<ul class="space-y-0.5 tabular-nums">
 		{#each radars as r (r.id)}
-			{@const from = seenFrom(r, receiver)}
+			{const from = $derived(seenFrom(r, receiver))}
 			<li class="flex justify-between gap-4">
 				{#if r.id === current}
 					<span class="font-mono text-zinc-100">{r.id}</span>

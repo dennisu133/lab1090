@@ -148,7 +148,7 @@
 	/>
 
 	{#if sector}
-		{@const terrain = terrainOver(sector.from, SECTOR_DEG)}
+		{const terrain = $derived(terrainOver(sector.from, SECTOR_DEG))}
 		<div class="mt-3 rounded border border-zinc-800 p-3">
 			<div class="flex items-baseline justify-between">
 				<h4 class="font-semibold text-zinc-100">
@@ -196,7 +196,7 @@
 				</h5>
 				<ul class="space-y-0.5 tabular-nums">
 					{#each BANDS as band, i (band.name)}
-						{@const p = sector.farthest[i]}
+						{const p = $derived(sector.farthest[i])}
 						<li class="flex justify-between gap-3">
 							<span class="text-zinc-400">{band.name}</span>
 							{#if p}
@@ -239,7 +239,7 @@
 		</dt>
 		<dd>
 			{#if summary.farthest}
-				{@const p = summary.farthest.point}
+				{const p = $derived(summary.farthest.point)}
 				{@render who(p)}
 				{compass(p.bearing)} ({pct(summary.farthest.ofHorizon)} of its horizon)
 			{:else}

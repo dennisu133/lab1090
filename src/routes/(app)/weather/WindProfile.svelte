@@ -70,11 +70,11 @@
 		<text x={x(JET_KT) + 4} y={TOP + 8} class="fill-blue-300 text-[10px]">jet stream →</text>
 
 		{#each measured as l (l.level)}
-			{@const w = l.wind!}
-			{@const cx = x(w.wind.speed)}
-			{@const cy = y(l.level)}
-			{@const top = strongest?.level === l.level}
-			{@const len = Math.max(w.wind.speed, 1)}
+			{const w = $derived(l.wind!)}
+			{const cx = $derived(x(w.wind.speed))}
+			{const cy = $derived(y(l.level))}
+			{const top = $derived(strongest?.level === l.level)}
+			{const len = $derived(Math.max(w.wind.speed, 1))}
 			<line
 				x1={cx}
 				y1={cy}

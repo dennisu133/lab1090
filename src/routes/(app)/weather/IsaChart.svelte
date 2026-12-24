@@ -71,7 +71,7 @@
 	</text>
 
 	{#if at && altitude !== null}
-		{@const yy = y(altitude)}
+		{const yy = $derived(y(altitude))}
 		<!-- The deviation: from the standard to the measured temperature. -->
 		<line
 			x1={x(at.isa)}

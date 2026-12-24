@@ -194,7 +194,7 @@
 				</thead>
 				<tbody>
 					{#each feed as r (r.id)}
-						{@const o = r.observation}
+						{const o = $derived(r.observation)}
 						<tr class="border-t border-zinc-900">
 							<td class="py-0.5 text-zinc-400">{arrivalTime(o.rx)}</td>
 							<td class="py-0.5 whitespace-nowrap">

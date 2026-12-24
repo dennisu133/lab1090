@@ -369,7 +369,7 @@
 	</InfoTip>
 	<ul class="space-y-0.5 text-zinc-300">
 		{#each r.aircraft as a (a.icao)}
-			{@const t = tracked.get(a.icao)}
+			{const t = $derived(tracked.get(a.icao))}
 			<li class="flex justify-between gap-4 tabular-nums">
 				{#if t}
 					<button

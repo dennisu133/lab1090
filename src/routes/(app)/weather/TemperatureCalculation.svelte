@@ -64,8 +64,8 @@
 	{/snippet}
 
 	{#if o.temperature}
-		{@const t = o.temperature}
-		{@const at = t.atAltitude}
+		{const t = $derived(o.temperature)}
+		{const at = $derived(t.atAltitude)}
 		<div class="flex flex-col gap-4 sm:flex-row">
 			<IsaChart result={t} altitude={o.inputs.altitude?.feet ?? null} />
 			<ol class="list-decimal space-y-2 pl-5 text-sm text-zinc-300">
