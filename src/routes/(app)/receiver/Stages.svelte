@@ -127,6 +127,10 @@
 							as five starts, 0.2 samples (1/12 µs) apart. A start counts if its four pulses are 1.8
 							times as strong as the gaps between them (5.1 dB).
 						</p>
+						<p>
+							The 56 bits after it must be clear as well: a pulse in one half of each, little in the
+							other.
+						</p>
 					</InfoTip>
 				</td>
 				<td class="py-1 text-right">{rate(preamble)}</td>
@@ -134,7 +138,7 @@
 				<td class="py-1 pl-4">
 					{@render bar(preamble, 'bg-blue-600')}
 					<div class="mt-0.5 text-xs text-zinc-500">
-						{rate(rates.noPreamble)}/s no start looked like a preamble
+						{rate(rates.noPreamble)}/s no start looked like a message
 					</div>
 				</td>
 			</tr>
@@ -174,9 +178,7 @@
 						<p>
 							The last 24 bits are a check code worked out from the rest of the message. In ADS-B
 							messages and DF11 squitters (an aircraft announcing its address unasked), redoing the
-							sum must give 0. A single wrong bit can then be found and flipped back, but only for
-							an aircraft heard intact within the last {KNOWN_FOR_S} s: otherwise noise would pass as
-							a repaired message several times an hour.
+							sum must give 0.
 						</p>
 						<p>
 							Replies to a radar mix something into the check code: most the aircraft's address, so
@@ -184,6 +186,13 @@
 							like a squitter). These only count from an aircraft heard intact within the last {KNOWN_FOR_S}
 							s. That's where most noise ends:
 							<em>address not heard</em>.
+						</p>
+						<p>
+							What fails but fits the samples far better than noise does is <strong>repaired</strong
+							>: the bits that were the closest calls are turned round, a few at a time, until the
+							check code fits an aircraft heard intact. If nothing fits, the bits are read again
+							along the carrier's phase, which leaves out half of the noise. The number of tries is
+							limited so that chance hardly ever finds a fit.
 						</p>
 					</InfoTip>
 				</td>

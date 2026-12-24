@@ -23,7 +23,9 @@
  * 2. The five starts n + 0, 0.2 … 0.8: energy in the pulses vs the gaps. Starts whose
  *    pulses are clearly stronger are read, the best first, until one passes the parity.
  *    (With a box-shaped pulse, neighbouring starts can score alike, so the best score is
- *    not always the right start.)
+ *    not always the right start.) Before that, a cheap look at whether the bits after it are
+ *    clear at all (readsb.ts isClear), and at how well the best start fits a message (repair.ts):
+ *    noise mostly stops here.
  * 3. Read the bits, three ways. First as a sequence (sequence.ts): the bit string whose
  *    pulses, drawn as the dongle draws them (pulse.ts), best fit the samples. If that fails
  *    the parity, bit by bit with readsb's slicer (readsb.ts), then bit by bit with the
@@ -33,30 +35,44 @@
  *    format (DF), which says whether 56 or 112 bits follow; unknown formats stop here.
  * 4. The parity (filter.ts). A message that passes is passed on, and the search goes on
  *    after its end; otherwise at the next sample.
+ * 5. If no start passes, the one that looks most like a message is repaired, if it does so at
+ *    all (repair.ts): the least certain bits are turned round until the parity fits an
+ *    aircraft heard intact, on the magnitudes and then along the carrier's phase (carrier.ts).
+ *    The search goes on inside a repaired message: what garbled it may be another, intact.
  *
- * Tuned against readsb on the same recordings (tools/demod-compare.ts): on 12 minutes of
- * afternoon traffic (18 Nov 2026) this finds 17–22 % more messages than readsb, and misses
- * 0.3–0.4 % of those readsb finds (not counting DF11 replies to a radar, whose last 7 bits
- * nobody can check: filter.ts). Before, with bits read one at a time (first half of each
- * bit against the second) and a preamble ratio of 2, it found 4–5 % fewer than readsb and
- * missed 6–8 % of them; reading bits as a sequence over the measured pulse (sequence.ts)
- * alone gave +14–19 %, missing 1.7–2.3 %; readsb's slicer, its quick test and its format
- * repair (readsb.ts, filter.ts) did the rest. On a Pi 5 that takes 4.5 % of a core at
- * 49.6 dB and 5.0 % at 40.2 dB. Live, side by side on the same samples for 10 minutes that
- * evening: +17 % messages, +10 % airborne positions, every aircraft readsb heard and two more,
- * for 7.8 % of a Pi 5 core (the whole lab1090 process) against readsb's 2.8 %.
+ * Tuned against readsb on the same recordings (tools/demod-compare.ts), messages found:
+ *
+ *   recording (2026)            A 18 Nov  B 18 Nov  C 18 Nov  D 24 Dec  E 24 Dec
+ *   gain, messages/s of readsb  49.6, 90  49.6, 66  40.2, 36  49.6, 74  49.6, 164
+ *   bits one at a time, ratio 2     −4 %      −4 %      −5 %
+ *   + sequence.ts                  +14 %     +15 %     +19 %
+ *   + readsb.ts, format repair     +17 %     +17 %     +22 %     +17 %     +11 %
+ *   + repair.ts, carrier.ts        +53 %     +53 %     +92 %     +49 %     +33 %
+ *
+ * The last step was tuned on A to D; E, a busy sky, was the check (and moved one threshold:
+ * CLEAR). It misses 0.2–0.5 % of what readsb finds, not counting DF11 replies to a radar, whose
+ * last 7 bits nobody can check (filter.ts).
+ *
+ * CPU, of a Pi 5 core at 2.4 GHz: D 6.2 % (4.8 % before the last step), E 7.3 % (5.3 %).
+ *
+ * Are the repaired ones right? Of those with an altitude or squawk to compare with what the same
+ * aircraft sent intact within seconds, 21,879 of 21,914 agree (99.8 %; intact ones 99.97 %), and
+ * most of the rest are climbing or descending. Replies that fit a known aircraft by chance: 4 to
+ * 11 an hour among 360,000 to 780,000 messages, counted with 20,000 made-up addresses.
  *
  * What was tried and dropped is noted where it would have gone, with what it gave. A change
  * made only for speed must leave the output identical on the three recordings
  * (tools/demod-bench.ts --save before, --check after), and speed that costs messages isn't
- * taken.
+ * taken. Tried in Dec 2026: PREAMBLE_RATIO 1.5 with the repair, +1–2 % for twice the CPU.
+ * One exception to that: HOPELESS.
  *
  * Samples come in chunks of any size; a message can straddle two of them, so the end of one
  * chunk is kept for the next.
  */
 import { KNOWN_FORMATS, MessageFilter, messageBits, type Rejection } from './filter';
 import { ADC_LIMIT, FULL_SCALE, magnitudesSum, SAMPLE_RATE } from './samples';
-import { EARLY, LATE, readsbCheck, readsbPhases, sliceBits } from './readsb';
+import { EARLY, LATE, readsbCheck, readsbPhases, sliceBits, isClear } from './readsb';
+import { MIN_FIT, Repairer } from './repair';
 import { SequenceReader } from './sequence';
 
 /** A message as the server takes it (the same shape as a Beast frame). */
@@ -84,7 +100,7 @@ export interface DemodulatorStats {
 	 * next to a real one often pass too, and so does the middle of a message.
 	 */
 	candidates: number;
-	/** Candidates where none of the five starts scored as a preamble (2). */
+	/** Candidates where none of the five starts scored as a preamble with clear bits after it (2). */
 	noPreamble: number;
 	/** Candidates where every start read gave a format that doesn't exist (3). */
 	unknownFormat: number;
@@ -121,6 +137,13 @@ export interface DemodulatorStats {
 	 */
 	blocks: number;
 	levelSum: number;
+}
+
+/** A message, the tick it ends at (from #mag[0]), and whether repair.ts had to help. */
+interface Found {
+	frame: DemodulatedFrame;
+	end: number;
+	repaired?: boolean;
 }
 
 /** 12 MHz ticks per sample (5), per µs (12) and per pulse or half bit (6). */
@@ -188,6 +211,25 @@ export const LEVEL_BLOCK = 65536;
  * nothing more than 1.6.
  */
 export const PREAMBLE_RATIO = 1.8;
+/**
+ * Then: how clear the bits after it must be (readsb.ts isClear), before anything is read in
+ * earnest: a cheap test that stops most of the noise that got this far. For what our quick test
+ * let in, and for what only readsb's did: that's eight times as much, nearly all noise.
+ *
+ * On a busy sky (recording E) 6 for both lost 0.4 % of messages, strong ones too, from aircraft
+ * with odd pulses; no test at all finds 0.1 % more than these, for twice the CPU.
+ */
+const CLEAR = 4.5;
+const CLEAR_WEAK = 6;
+/**
+ * And how well the best start must fit a message (Repairer.fit) for any start to be read: the
+ * five are too close together for another to fit well if it doesn't. Noise gets to ~0.5. At 0.5
+ * a third less work on a busy sky, and the same messages but for 1 in 4,000 there (elsewhere 1
+ * in 10,000).
+ */
+const HOPELESS = 0.5;
+/** Two starts this close, in ticks, are the same message's. */
+const SAME = 2 * SAMPLE;
 
 export class Demodulator {
 	readonly stats: DemodulatorStats = {
@@ -215,10 +257,14 @@ export class Demodulator {
 
 	/** Magnitudes: what's left of the previous chunk, then the new one. */
 	#mag = new Uint16Array(0);
+	/** The samples themselves, as they came: two bytes for each of #mag's (carrier.ts). */
+	#iq = new Uint8Array(0);
 	/** Samples held in #mag. */
 	#length = 0;
 	/** Absolute number of #mag[0], counted from the first sample ever pushed. */
 	#offset = 0;
+	/** The last repaired message: the search goes on inside it. */
+	#last: DemodulatedFrame | null = null;
 	/** Where the search goes on, relative to #mag[0]: can be past the end after a message. */
 	#next = 0;
 	/** A chunk with an odd number of bytes leaves half a sample (its I) for the next one. */
@@ -236,9 +282,12 @@ export class Demodulator {
 	#long = new Uint8Array(14);
 	#short = new Uint8Array(7);
 	#sequence = new SequenceReader();
+	#repairer = new Repairer(this.filter);
 	/** Step 2's energy in the pulses for each of the five starts, and their scores. */
 	#pulses = new Int32Array(SAMPLE);
 	#scores = new Float64Array(SAMPLE);
+	/** The starts read, best first, within their sample: what #repair looks at again. */
+	#starts = new Uint8Array(SAMPLE);
 
 	/** Take UC8 samples (I, Q, I, Q, …); returns the messages found in them. */
 	push(iq: Uint8Array): DemodulatedFrame[] {
@@ -267,6 +316,7 @@ export class Demodulator {
 				this.#blockFill = 0;
 			}
 		}
+		this.#iq.set(bytes.subarray(0, 2 * count), 2 * this.#length);
 		this.#length += count;
 		this.stats.samples += count;
 
@@ -330,8 +380,19 @@ export class Demodulator {
 				if (!ours && readsbHere === 0) continue;
 				this.stats.candidates++;
 				const frame = this.#tryAt(n, !ours);
+				if (frame && this.#isAgain(frame.frame)) {
+					// Already counted, as repaired.
+					this.stats.candidates--;
+					this.stats.accepted = --this.filter.stats.accepted;
+					continue;
+				}
 				if (frame) {
 					frames.push(frame.frame);
+					// What garbled a repaired message may be another, intact: look inside it too.
+					if (frame.repaired) {
+						this.#last = frame.frame;
+						continue;
+					}
 					// Go on after this message; one starting inside it would be garbled anyway.
 					// Resuming 30 µs before its end (about what readsb does) found 8 more per
 					// 5 minutes for 24 % more CPU; at the next sample, only the same message again.
@@ -344,6 +405,18 @@ export class Demodulator {
 		return frames;
 	}
 
+	/** Whether this is the message just repaired, read once more from a sample later. */
+	#isAgain({ timestamp, data }: DemodulatedFrame): boolean {
+		const last = this.#last;
+		if (!last || !this.#isInside(last, timestamp)) return false;
+		return timestamp - last.timestamp <= SAME || data.every((byte, i) => byte === last.data[i]);
+	}
+
+	/** Whether a message that starts at this time starts inside `frame`. */
+	#isInside(frame: DemodulatedFrame, timestamp: number): boolean {
+		return timestamp - frame.timestamp < DATA + frame.data.length * 8 * US;
+	}
+
 	/** Whether readsb's test at sample p finds a start in p + 1. */
 	#readsbEarly(p: number): number {
 		return readsbCheck(this.#mag, p) ? readsbPhases(this.#mag, p) & EARLY : 0;
@@ -353,7 +426,7 @@ export class Demodulator {
 	 * Steps 2–4 for the starts n, n + 0.2, … n + 0.8 (in ticks: 5n … 5n + 4). `weak`: let in
 	 * by readsb's test only, so read with the slicer alone.
 	 */
-	#tryAt(n: number, weak: boolean): { frame: DemodulatedFrame; end: number } | null {
+	#tryAt(n: number, weak: boolean): Found | null {
 		const scores = this.#scores;
 		let count = 0;
 		const mag = this.#mag;
@@ -405,14 +478,31 @@ export class Demodulator {
 		// its own phases 3 to 11 per recording.
 		/** Why the best start that reached the parity check was turned down. */
 		let rejection: Rejection | null = null;
+		/** How many starts were clear enough to be read. */
+		let starts = 0;
+		/** How well the first of them fits a message (repair.ts). */
+		let firstFit = 0;
 		for (; count > 0; count--) {
 			let best = 0;
 			for (let f = 1; f < SAMPLE; f++) if (scores[f] > scores[best]) best = f;
 			scores[best] = -Infinity;
+			if (!isClear(mag, n * SAMPLE + best + DATA, weak ? CLEAR_WEAK : CLEAR)) continue;
+			if (starts === 0) {
+				firstFit = this.#repairer.fit(mag, n * SAMPLE + best);
+				// (0: the preamble is too garbled to tell.)
+				if (firstFit > 0 && firstFit < HOPELESS) break;
+			}
+			this.#starts[starts++] = best;
 			const found = this.#read(n * SAMPLE + best, weak);
 			if (typeof found === 'object') return found;
 			if (found !== 'format') rejection ??= found;
 		}
+		if (starts === 0) {
+			this.stats.noPreamble++;
+			return null;
+		}
+		const repaired = this.#repair(n, starts, firstFit);
+		if (repaired) return repaired;
 		if (rejection) this.stats[rejection]++;
 		else this.stats.unknownFormat++;
 		return null;
@@ -422,7 +512,7 @@ export class Demodulator {
 	 * Steps 3 and 4: the bits of a message starting at tick s (relative to #mag[0]); if it's
 	 * not a message, where it stopped: an unknown format, or why the parity turned it down.
 	 */
-	#read(s: number, weak: boolean): { frame: DemodulatedFrame; end: number } | 'format' | Rejection {
+	#read(s: number, weak: boolean): Found | 'format' | Rejection {
 		this.#triedCount = 0;
 		// All three readings for these too: 0.9 % more messages for twice the CPU.
 		if (weak) return this.#readAs(s, 'slicer');
@@ -436,10 +526,7 @@ export class Demodulator {
 		return asSequence !== 'format' ? asSequence : asSlicer !== 'format' ? asSlicer : asBox;
 	}
 
-	#readAs(
-		s: number,
-		how: 'sequence' | 'slicer' | 'box'
-	): { frame: DemodulatedFrame; end: number } | 'format' | Rejection {
+	#readAs(s: number, how: 'sequence' | 'slicer' | 'box'): Found | 'format' | Rejection {
 		const bits = this.#bits;
 		const data0 = s + DATA;
 		let length: 0 | 56 | 112;
@@ -477,6 +564,38 @@ export class Demodulator {
 		if (!passed) return this.filter.rejection ?? 'parity';
 		// The filter hands back our buffer, or a repaired copy.
 		const accepted = passed === data ? data.slice() : passed;
+		return this.#frame(s, bits, length, accepted);
+	}
+
+	/**
+	 * Step 5, once no start passed: of the `count` starts read in sample n, the one whose samples
+	 * look most like a message, if any does, with its doubtful bits turned round (repair.ts).
+	 */
+	#repair(n: number, count: number, firstFit: number): Found | null {
+		const mag = this.#mag;
+		// Inside a message just repaired, only what's intact counts.
+		const now = this.#startTick + (this.#offset + n) * SAMPLE;
+		if (this.#last && this.#isInside(this.#last, now)) return null;
+		let best = MIN_FIT;
+		let start = -1;
+		for (let i = 0; i < count; i++) {
+			const s = n * SAMPLE + this.#starts[i];
+			const fit = i === 0 ? firstFit : this.#repairer.fit(mag, s);
+			if (fit <= best) continue;
+			best = fit;
+			start = s;
+		}
+		if (start < 0) return null;
+		const t = (this.#startTick + this.#offset * SAMPLE + start) / 12e6;
+		const found = this.#repairer.repair(mag, this.#iq, start, t);
+		if (!found) return null;
+		this.stats.repaired = ++this.filter.stats.repaired;
+		return { ...this.#frame(start, found.bits, found.bits.length, found.data), repaired: true };
+	}
+
+	/** The message `data`, read as `bits` from tick s, with its level: and where it ends. */
+	#frame(s: number, bits: Uint8Array, length: number, data: Uint8Array): Found {
+		const data0 = s + DATA;
 		// The signal level, from the bits as read: each pulse's energy in its window.
 		let pulses = 0;
 		for (let i = 0; i < length; i++) {
@@ -490,9 +609,9 @@ export class Demodulator {
 		return {
 			frame: {
 				kind: length === 112 ? 'long' : 'short',
-				timestamp,
+				timestamp: this.#startTick + this.#offset * SAMPLE + s,
 				signal: Math.max(1, Math.min(255, Math.round(amplitude * 255))),
-				data: accepted
+				data
 			},
 			end
 		};
@@ -517,6 +636,7 @@ export class Demodulator {
 		const from = Math.max(0, Math.min(this.#next, this.#length) - BEFORE);
 		const keep = this.#length - from;
 		this.#mag.copyWithin(0, from, this.#length);
+		this.#iq.copyWithin(0, 2 * from, 2 * this.#length);
 		this.#length = keep;
 		this.#offset += from;
 		this.#next -= from;
@@ -533,6 +653,9 @@ export class Demodulator {
 		const mag = new Uint16Array(Math.max(size + 1, this.#mag.length * 2));
 		mag.set(this.#mag.subarray(0, this.#length));
 		this.#mag = mag;
+		const iq = new Uint8Array(2 * mag.length);
+		iq.set(this.#iq.subarray(0, 2 * this.#length));
+		this.#iq = iq;
 	}
 }
 

@@ -40,7 +40,7 @@ const DATA = 96;
  * pulse, at best HALF later than 12m ticks earlier, still reaches them while d + 12m − HALF
  * is inside the table: 2 bits back, with the shape in pulse.ts.
  */
-const MEMORY = Math.floor((PULSE_TO - US - PULSE_FROM + HALF) / US);
+export const MEMORY = Math.floor((PULSE_TO - US - PULSE_FROM + HALF) / US);
 // The reading below is written out for two (four states, eight words): a pulse shape that
 // rings longer needs it rewritten.
 if (MEMORY !== 2)
@@ -48,12 +48,12 @@ if (MEMORY !== 2)
 /** States: the last MEMORY bits. */
 const STATES = 1 << MEMORY;
 /** Words: a state and the new bit, the bits that decide what bit j's samples look like. */
-const WORDS = STATES << 1;
+export const WORDS = STATES << 1;
 /** At most this many samples per bit: the last bit's run to the end of its ringing. */
-const MOST = Math.ceil((US - HALF + PULSE_TO - PULSE_FROM) / SAMPLE) + 1;
+export const MOST = Math.ceil((US - HALF + PULSE_TO - PULSE_FROM) / SAMPLE) + 1;
 
 /** PART's entries per sample: bit j − m, m = 0 … MEMORY, as a 0 or a 1. */
-const PARTS = 2 * (MEMORY + 1);
+export const PARTS = 2 * (MEMORY + 1);
 
 /**
  * Each bit's pulse (amplitude 1) at the i-th sample of bit j, by how many earlier bits there
@@ -63,7 +63,7 @@ const PARTS = 2 * (MEMORY + 1);
  * hundred numbers instead of adding up pulse shapes for every sample, state and bit of every
  * message tried.
  */
-const PART = (() => {
+export const PART = (() => {
 	const table = new Float64Array((MEMORY + 1) * SAMPLE * MOST * PARTS);
 	for (let earlier = 0; earlier <= MEMORY; earlier++)
 		for (let phase = 0; phase < SAMPLE; phase++)
@@ -82,7 +82,7 @@ const PART = (() => {
  * Σ x² over a bit's first `count` samples (x: the sum of PART for the word), by earlier bits,
  * phase, count and word: bit j − m is (word >> m) & 1.
  */
-const SQUARES = (() => {
+export const SQUARES = (() => {
 	const table = new Float64Array((MEMORY + 1) * SAMPLE * (MOST + 1) * WORDS);
 	for (let earlier = 0; earlier <= MEMORY; earlier++)
 		for (let phase = 0; phase < SAMPLE; phase++)
@@ -105,7 +105,7 @@ const SQUARES = (() => {
  * within its sample (s mod 5): from the sample before it to the one its last pulse's ringing
  * ends in.
  */
-const PREAMBLE_X = Array.from({ length: SAMPLE }, (_, phase) => {
+export const PREAMBLE_X = Array.from({ length: SAMPLE }, (_, phase) => {
 	const x: number[] = [];
 	for (let k = -1; k < Math.ceil((phase + 90) / SAMPLE); k++) {
 		let sum = 0;
@@ -126,9 +126,10 @@ export class SequenceReader {
 	 * Reads the bits of a message whose preamble starts at tick s (sample k = tick 5k of
 	 * `mag`) into `bits`. Returns the message length, or 0 if the format (the first 5 bits)
 	 * doesn't exist or the preamble doesn't fit a message at all. `mag` must hold the samples
-	 * from a sample before s to the end of a long message.
+	 * from a sample before s to the end of a long message. With `fixed`, that many bits are read
+	 * whatever the format says (repair.ts: a bit of the format itself may be wrong).
 	 */
-	read(mag: Uint16Array, s: number, bits: Uint8Array): 0 | 56 | 112 {
+	read(mag: Uint16Array, s: number, bits: Uint8Array, fixed: 0 | 56 | 112 = 0): 0 | 56 | 112 {
 		// Amplitude A and floor b: least squares over the preamble, mag[k] ≈ b + A·x.
 		let n = 0;
 		let sx = 0;
@@ -160,7 +161,7 @@ export class SequenceReader {
 		let c1 = Infinity;
 		let c2 = Infinity;
 		let c3 = Infinity;
-		let length = 112;
+		let length = fixed || 112;
 		// The samples bit j is the latest to reach: from kFrom, where d = PULSE_FROM + phase, to
 		// the next bit's kFrom (for the last bit: all that are left). A bit is 12 ticks, 2.4
 		// samples: kFrom steps by 2 or 3, without dividing.
@@ -223,7 +224,7 @@ export class SequenceReader {
 			c3 = y3 < x3 ? y3 : x3;
 			kFrom += step;
 			phase += SAMPLE * step - US;
-			if (j === 8) {
+			if (j === 8 && !fixed) {
 				// The format, from the best path so far (the first bits are settled by now): it
 				// says how many bits there are.
 				this.#trace(this.#cheapest(c0, c1, c2, c3), 8, bits);

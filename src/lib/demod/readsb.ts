@@ -115,3 +115,40 @@ export function sliceBits(
 		}
 	}
 }
+
+/** sliceBits' weights by phase: samples k … k + 3. */
+const WEIGHTS = [
+	[18, -15, -3, 0],
+	[14, -5, -9, 0],
+	[16, 5, -20, 0],
+	[7, 11, -18, 0],
+	[4, 15, -20, 1]
+].map((w) => Int32Array.from(w));
+
+/**
+ * Whether the slicer's first 56 bits are clear, for data that starts at tick t: how far each
+ * comes out from a tie, summed, against the samples they're read from. (Ours, not readsb's: a
+ * cheap way to tell a message from noise.) Around 5 for noise, mostly 6 to 10 for a message. What is
+ * below 0.7 of `least` after half the bits, as most noise is, won't make it any more.
+ */
+export function isClear(mag: Uint16Array, t: number, least: number): boolean {
+	let k = (t / SAMPLE) | 0;
+	let phase = t - k * SAMPLE;
+	let clear = 0;
+	let total = 0;
+	for (let i = 0; i < 56; i++) {
+		const w = WEIGHTS[phase];
+		const m0 = mag[k];
+		const m1 = mag[k + 1];
+		clear += Math.abs(w[0] * m0 + w[1] * m1 + w[2] * mag[k + 2] + w[3] * mag[k + 3]);
+		total += m0 + m1;
+		if (i === 27 && clear < total * least * 0.7) return false;
+		phase += US - 2 * SAMPLE;
+		k += 2;
+		if (phase >= SAMPLE) {
+			phase -= SAMPLE;
+			k++;
+		}
+	}
+	return clear >= total * least;
+}
