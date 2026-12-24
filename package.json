@@ -24,7 +24,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "bun test",
-		"lint": "bun fmt --check && eslint .",
+		"lint": "bun fmt --check && bun lint",
 		"format": "bun fmt",
 		"test:watch": "bun test --watch"
 	},

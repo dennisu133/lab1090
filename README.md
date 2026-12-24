@@ -43,7 +43,7 @@ bun install
 bun run dev      # the dev server; lab1090's options go after it, e.g. --rtl-tcp <host>
 bun test
 bun run check    # type check
-bun run lint     # formatting and ESLint (bun run format fixes the formatting)
+bun run lint     # formatting and linting (bun run format fixes the formatting)
 ```
 
 Receiver on another machine? Run lab1090 there with `--beast-out 30005` and develop with
