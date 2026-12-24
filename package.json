@@ -23,7 +23,7 @@
 		"prepare": "svelte-kit sync",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "bun test",
+		"test": "bun test --parallel",
 		"lint": "bun fmt --check && bun lint",
 		"format": "bun fmt",
 		"test:watch": "bun test --watch"

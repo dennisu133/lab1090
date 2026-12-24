@@ -41,7 +41,7 @@ Use `./lab1090 --help` for more information.
 ```sh
 bun install
 bun run dev      # the dev server; lab1090's options go after it, e.g. --rtl-tcp <host>
-bun test
+bun run test
 bun run check    # type check
 bun run lint     # formatting and linting (bun run format fixes the formatting)
 ```
