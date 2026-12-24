@@ -1,11 +1,13 @@
+// Read by `bun lint`, and only here for the .svelte files: Bun can't parse those itself, so it
+// hands them to ESLint, which takes this file (bunfig.toml's [lint] can't do it). Once Bun lints
+// Svelte natively, this file, ESLint and its plugins can go:
+// https://github.com/oven-sh/bun/issues/45163
 import path from 'node:path';
 import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import ts from 'typescript-eslint';
 
-// Read by `bun lint`. It has to be this file and not `[lint]` in bunfig.toml: Bun can't parse
-// .svelte files itself and hands them to ESLint, which it only does with an eslint.config.js.
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
