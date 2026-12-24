@@ -43,6 +43,11 @@ export default defineConfig(({ mode }) => ({
 								buildOptions: {
 									compile: {
 										outfile: 'lab1090',
+										// Without Bun's command line (package manager, bundler, test runner, …),
+										// which lab1090 never runs: 40 % smaller. Not `aot` (measured with Bun
+										// 1.5.0): the demodulator needs 25 % more CPU than with the JIT, and it
+										// only builds for the platform it runs on, so not for the Pi from here.
+										trim: true,
 										...(process.env.COMPILE !== 'native' && {
 											target: process.env.COMPILE as Build.CompileTarget
 										})
