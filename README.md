@@ -24,7 +24,7 @@ The dongle can also be on another machine:
   `./lab1090 --rtl-tcp <host>`. It sends the raw samples, 38 Mbit/s: fine over Ethernet, too
   much for weak Wi-Fi. While it waits for a client it ignores a plain kill: stop it with
   `pkill -9 rtl_tcp`.
-- **lab1090** there with `--beast-out 30005`, or **readsb or dump1090**, then
+- **lab1090** there with `--beast-out`, or **readsb or dump1090**, then
   `./lab1090 --connect <host>`: their Beast output, already demodulated, about 20 KB/s. A
   receiver that feeds a flight tracking site can be used as it is.
 
@@ -46,7 +46,7 @@ bun run check    # type check
 bun run lint     # formatting and linting (bun run format fixes the formatting)
 ```
 
-Receiver on another machine? Run lab1090 there with `--beast-out 30005` and develop with
+Receiver on another machine? Run lab1090 there with `--beast-out` and develop with
 `bun run dev --connect <host>`.
 
 Nothing in the sky? `bun tools/replay.ts --loop` plays the recorded capture on

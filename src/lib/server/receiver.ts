@@ -70,11 +70,22 @@ export class Receiver extends ReceiverHub {
 	 */
 	start(): this {
 		if (this.#logging) console.log(`Source: ${this.source}`);
-		try {
-			this.#beast?.start();
-		} catch (error) {
-			// The page still works without it; say so where a Pi's owner looks.
-			console.error(`Beast output on port ${this.#beast?.port}: ${(error as Error).message}`);
+		if (this.#beast) {
+			const { port } = this.#beast;
+			try {
+				this.#beast.start();
+				if (this.#logging) console.log(`Beast output: on port ${port}`);
+			} catch (error) {
+				// The page still works without it; say so where a Pi's owner looks. Not another port
+				// instead: whoever connects expects this one.
+				const { code, message } = error as NodeJS.ErrnoException;
+				console.error(
+					code === 'EADDRINUSE'
+						? `Beast output: off, port ${port} is already in use (another lab1090 or readsb?). ` +
+								'Pick another with --beast-out <port>'
+						: `Beast output: off, port ${port}: ${message} (${code})`
+				);
+			}
 		}
 		this.#client.start();
 		this.#timer = setInterval(() => this.flush(Date.now()), BATCH_MS);

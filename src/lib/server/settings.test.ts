@@ -174,6 +174,16 @@ test('a new position keeps the rest of the file, rounded to ~0.1 m', () => {
 
 test('a Beast output: a port, from a flag or the file', () => {
 	expect(parseFlags(['--beast-out', '30005']).beastOut).toBe(30005);
+	// Without one: Beast's usual port, wherever the option stands.
+	expect(parseFlags(['--beast-out']).beastOut).toBe(BEAST_PORT);
+	expect(parseFlags(['--beast-out', '--gain', '40'])).toMatchObject({
+		beastOut: BEAST_PORT,
+		gain: 40
+	});
+	expect(resolveSettings(parseFlags(['--beast-out']), { 'beast-out': 30105 }).beastOut).toBe(
+		BEAST_PORT
+	);
+	expect(() => parseFlags(['--beast-out='])).toThrow('--beast-out: expected a TCP port');
 	expect(() => parseFlags(['--beast-out', 'pi:30005'])).toThrow('--beast-out: expected a TCP port');
 	expect(
 		resolveSettings(parseFlags([]), parseConfig('{"beast-out": 30005}', 'c.json')).beastOut

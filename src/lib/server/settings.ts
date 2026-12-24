@@ -118,9 +118,10 @@ Recording the samples, to tune lab1090's demodulator to other dongles and skies:
   --label <name>            a word for the file name, e.g. --label balcony
 
 Passing them on:
-  --beast-out <port>        serve every message as Beast on this port, on every address of
-                            this machine, like readsb's --net-bo-port (usually ${BEAST_PORT}): for
-                            another lab1090's --connect, tar1090 or a feeder (default: off)
+  --beast-out [port]        serve every message as Beast on this port (${BEAST_PORT} if you name
+                            none), on every address of this machine, like readsb's
+                            --net-bo-port: for another lab1090's --connect, tar1090 or a
+                            feeder (default: off)
 
 The web page:
   --position <lat,lon>      the antenna, in decimal degrees, e.g. 52.5163,13.3777
@@ -160,11 +161,21 @@ export interface Flags {
 	label?: string;
 }
 
+/**
+ * `--beast-out` alone means BEAST_PORT. parseArgs knows no options whose value may be left
+ * out, so it's filled in before: at the end, or with another option after it.
+ */
+function withBeastPort(args: string[]): string[] {
+	return args.map((arg, i) =>
+		arg === '--beast-out' && (args[i + 1] ?? '-').startsWith('-') ? `${arg}=${BEAST_PORT}` : arg
+	);
+}
+
 export function parseFlags(args: string[]): Flags {
 	let parsed;
 	try {
 		parsed = parseArgs({
-			args,
+			args: withBeastPort(args),
 			strict: true,
 			allowPositionals: false,
 			options: {

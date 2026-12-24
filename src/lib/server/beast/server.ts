@@ -3,7 +3,7 @@ import type { ModeSFrame } from '../frame-source';
 import { encodeFrame } from '#lib/beast/encode.ts';
 
 /**
- * lab1090's own Beast output (`--beast-out 30005`), what readsb serves with `--net-bo-port`:
+ * lab1090's own Beast output (`--beast-out`, port 30005 by default), what readsb serves with `--net-bo-port`:
  * every message this server receives, as Beast frames, to every client that connects. Another
  * lab1090 (`--connect pi:30005`), tar1090, readsb or a feeder client can then use this
  * receiver: e.g. the Pi feeds a development machine,
